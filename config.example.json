@@ -1,0 +1,35 @@
+{
+    "app_id": "cli_xxxxxxxxxxxxxxxx",
+    "app_secret": "飞书自建应用的 App Secret",
+    "spreadsheet_token": "飞书电子表格 token（URL 中 spreadsheets/ 后面的字符串）",
+    "sheet_id": "电子表格中的工作表 ID（浏览器地址栏 tab 后的参数）",
+    "app_token": "飞书多维表格 token（URL 中 base/ 后面的字符串）",
+    "table_id": "多维表格数据表 ID（tbl 开头）",
+    "table_colums": {
+        "transaction_category": "交易分类",
+        "timestamp": "交易时间",
+        "product_description": "商品说明",
+        "payment_method": "支付方式",
+        "income_or_expense": "收/支",
+        "amount": "金额",
+        "szsm": "收支说明"
+    },
+    "volcengine_model": "火山方舟推理接入点 ID（ep- 开头，备用通道）",
+    "ARK_API_KEY": "火山方舟 API Key（备用通道，可留空）",
+    "siliconflow_api_key": "SiliconFlow API Key（主力分类通道）",
+    "model_config": {
+        "model": "deepseek-ai/DeepSeek-V3",
+        "stream": false,
+        "max_tokens": 2048,
+        "stop": null,
+        "temperature": 0.5,
+        "top_p": 0.7,
+        "top_k": 50,
+        "frequency_penalty": 0,
+        "n": 1,
+        "response_format": "text",
+        "prompt": "角色：财务分类助手\n任务：根据交易记录自动分类并总结商品说明\n输入：交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注\n分类选项：餐饮美食｜服饰装扮｜日用百货｜家居家装｜数码电器｜运动户外｜美容美发｜宠物｜交通出行｜爱车养车｜住房物业｜酒店旅游｜文化休闲｜教育培训｜医疗健康｜生活服务｜公共服务｜商业服务｜公益捐赠｜投资理财｜保险｜充值缴费｜其他 \n规则：\n   1.若交易分类是“群收款”，则分类=“餐饮美食”\n   2.若支付方式含[二维码]: 商品说明格式：'向[交易对方]二维码付款', 分类根据交易对方类型判断（若无明显特征则归为其他） \n   3.其他情况：根据交易对方/商品说明/备注匹配最接近分类\n输出格式：交易分类：[分类名称] \n 商品说明：[根据输入总结消费信息] \n要求：\n仅输出结果，不加分析\n\n示例输入：\n['2025-03-19 20:57:31', '商户消费', '茶百道', '茶百道上海临港店饮品消费', '支出', '¥59.00', '零钱', '支付成功', '4200000000000000000000000000\t', '160000000000000000000000000000\t', '/']\n示例输出：\n交易分类：餐饮美食\n商品说明：茶百道饮品消费"
+    },
+    "88mail_name": "yourname@88.com",
+    "88mail_password": "邮箱密码（或 IMAP 授权码）"
+}

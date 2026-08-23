@@ -1,0 +1,12 @@
+{
+  "name": "auto-jizhang",
+  "version": "0.1.0",
+  "description": "微信/支付宝账单自动记账：AI 分类后一键写入飞书多维表格",
+  "author": {
+    "name": "Guogeda"
+  },
+  "homepage": "https://github.com/Guogeda/auto-jizhang",
+  "repository": "https://github.com/Guogeda/auto-jizhang",
+  "license": "MIT",
+  "keywords": ["记账", "账单", "飞书", "feishu", "lark", "wechat", "alipay", "finance", "bookkeeping"]
+}

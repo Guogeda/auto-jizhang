@@ -1,0 +1,14 @@
+{
+  "name": "auto-jizhang",
+  "owner": {
+    "name": "Guogeda"
+  },
+  "plugins": [
+    {
+      "name": "auto-jizhang",
+      "source": "./",
+      "description": "微信/支付宝账单自动记账：AI 分类后一键写入飞书多维表格",
+      "categories": ["finance", "productivity"]
+    }
+  ]
+}
