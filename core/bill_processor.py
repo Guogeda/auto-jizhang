@@ -3,6 +3,7 @@ import csv
 import json
 import logging
 from datetime import datetime
+from pathlib import Path
 from openai import OpenAI
 from .feishu_api import FeishuAPI
 from .log import logger
@@ -16,7 +17,7 @@ class BillProcessor:
     def __init__(self, config_path="config.json"):
         """
         初始化账单处理器
-        
+
         参数:
             config_path (str): 配置文件路径
         """
@@ -26,15 +27,15 @@ class BillProcessor:
         self.siliconflow_client = None
         self.volcengine_client = None
         self.initialize_model_clients()
-    
+
     def load_config(self, config_path):
         """加载配置文件"""
         if not os.path.exists(config_path):
             raise FileNotFoundError(f"配置文件 {config_path} 不存在")
-        
+
         with open(config_path, "r", encoding="utf-8") as f:
             return json.load(f)
-    
+
     def initialize_feishu_client(self):
         """初始化飞书客户端"""
         return FeishuAPI(
@@ -45,7 +46,7 @@ class BillProcessor:
             app_token=self.config["app_token"],
             table_id=self.config["table_id"]
         )
-    
+
     def initialize_model_clients(self):
         """初始化AI模型客户端"""
         try:
@@ -53,7 +54,7 @@ class BillProcessor:
                 api_key=self.config["siliconflow_api_key"],
                 base_url="https://api.siliconflow.cn/v1"
             )
-            
+
             self.volcengine_client = OpenAI(
                 api_key=self.config["ARK_API_KEY"],
                 base_url="https://ark.cn-beijing.volces.com/api/v3"
@@ -61,11 +62,11 @@ class BillProcessor:
         except Exception as e:
             logger.error(f"初始化模型客户端失败: {e}")
             raise
-    
-    def process_alipay_bill(self, file_path, update_progress, log_queue):
+
+    def process_alipay_bill(self, file_path, update_progress, log_queue, existing_ids=None):
         """
         处理支付宝账单CSV文件
-        
+
         参数:
             file_path (str): 支付宝账单文件路径
             update_progress (function): 更新进度条的回调函数
@@ -97,9 +98,15 @@ class BillProcessor:
                     # 跳过不计收支和金额为0的交易
                     if row[5] == "不计收支" or float(row[6]) == 0 or row[8] == "交易关闭":
                         continue
-                    
+
+                    # 查重保护：表中已存在该交易单号则跳过（不传 existing_ids 时行为不变）
+                    tid = str(row[9]).strip() if len(row) > 9 and row[9] else ""
+                    if existing_ids and tid and tid in existing_ids:
+                        log_queue.put(f"跳过表中已存在的记录: {tid}")
+                        continue
+
                     log_queue.put(f"正在上传支付宝账单: {row}")
-                    
+
                     # 准备数据
                     row_data = [
                         row[1],  # 交易分类
@@ -108,37 +115,37 @@ class BillProcessor:
                         "支付宝",  # 支付方式
                         row[5],  # 收/支
                         float(row[6]),  # 金额
-                        "日常消费"
+                        "日常消费",
+                        tid  # 交易单号
                     ]
-                    
+
                     # 映射到飞表格式
                     mapped_data = {
                         key: row_data[idx] for idx, key in enumerate(self.config["table_colums"].values())
                     }
-                    
+
                     # 上传到飞书
                     if self.feishu_client.append_row2table(mapped_data):
                         self.config["alipay_last_row"] = row
-                        # 更新配置文件
-                        with open(self.config_path, "w", encoding="utf-8") as f:
-                            json.dump(self.config, f, ensure_ascii=False, indent=4)
+                        # 更新配置文件（断点续传）
+                        Path(self.config_path).write_text(json.dumps(self.config, ensure_ascii=False, indent=4), encoding="utf-8")
                         log_queue.put(f"成功上传支付宝账单: {row}")
                     else:
                         logger.error(f"上传支付宝记录失败: {row}")
-                    
+
                     # 更新进度条
                     update_progress("alipay", index + 1, total_rows)
-                        
+
                 except Exception as e:
                     logger.error(f"处理支付宝行时出错: {row}, 错误: {e}")
                     continue
 
             update_progress("alipay", total_rows, total_rows)
-    
-    def process_wechat_bill(self, file_path, update_progress, log_queue):
+
+    def process_wechat_bill(self, file_path, update_progress, log_queue, existing_ids=None):
         """
         处理微信账单CSV文件
-        
+
         参数:
             file_path (str): 微信账单文件路径
             update_progress (function): 更新进度条的回调函数
@@ -168,17 +175,23 @@ class BillProcessor:
             for index, row in enumerate(valid_rows):
                 try:
                     log_queue.put(f"正在处理微信账单: {row}")
-                    
+
                     # 跳过不计收支的交易
                     if row[4] == "/" :
                         continue
-                    
+
+                    # 查重保护：表中已存在该交易单号则跳过（不传 existing_ids 时行为不变）
+                    tid = str(row[8]).strip() if len(row) > 8 and row[8] else ""
+                    if existing_ids and tid and tid in existing_ids:
+                        log_queue.put(f"跳过表中已存在的记录: {tid}")
+                        continue
+
                     # 调用AI模型分类交易
                     parsed_data = self.call_model_api(row)
                     if not parsed_data:
                         logger.error(f"无法解析微信交易: {row}")
                         continue
-                    
+
                     # 准备数据
                     row_data = [
                         parsed_data["交易分类"],
@@ -187,34 +200,34 @@ class BillProcessor:
                         "微信支付",
                         row[4],  # 收/支
                         float(row[5][1:]),  # 金额(去掉¥符号)
-                        "日常消费"
+                        "日常消费",
+                        tid  # 交易单号
                     ]
-                    
+
                     # 映射到飞表格式
                     mapped_data = {
                         key: row_data[idx] for idx, key in enumerate(self.config["table_colums"].values())
                     }
-                    
+
                     # 上传到飞书
                     if self.feishu_client.append_row2table(mapped_data):
                         self.config["wechat_last_row"] = row
-                        # 更新配置文件
-                        with open(self.config_path, "w", encoding="utf-8") as f:
-                            json.dump(self.config, f, ensure_ascii=False, indent=4)
+                        # 更新配置文件（断点续传）
+                        Path(self.config_path).write_text(json.dumps(self.config, ensure_ascii=False, indent=4), encoding="utf-8")
                         log_queue.put(f"成功上传微信账单: {row}")
                     else:
                         logger.error(f"上传微信记录失败: {row}")
-                    
+
                     # 更新进度条
                     update_progress("wechat", index + 1, total_rows)
-                        
+
                 except Exception as e:
                     logger.error(f"处理微信行时出错: {row}, 错误: {e}")
                     continue
 
             update_progress("wechat", total_rows, total_rows)
-    
-    def process_wechat_bill_new(self, file_path, update_progress, log_queue):
+
+    def process_wechat_bill_new(self, file_path, update_progress, log_queue, existing_ids=None):
         """
         处理微信账单XLSX文件
 
@@ -289,6 +302,12 @@ class BillProcessor:
                 if row[4] == "/":
                     continue
 
+                # 查重保护：表中已存在该交易单号则跳过（不传 existing_ids 时行为不变）
+                tid = str(row[8]).strip() if len(row) > 8 and row[8] is not None else ""
+                if existing_ids and tid and tid in existing_ids:
+                    log_queue.put(f"跳过表中已存在的记录: {tid}")
+                    continue
+
                 # 调用AI模型分类交易
                 parsed_data = self.call_model_api(row)
                 if not parsed_data:
@@ -303,7 +322,8 @@ class BillProcessor:
                     "微信支付",
                     row[4],  # 收/支
                     float(row[5]),  # row[5] is already a float
-                    "日常消费"
+                    "日常消费",
+                    tid  # 交易单号
                 ]
 
                 # 映射到飞表格式
@@ -321,9 +341,8 @@ class BillProcessor:
                         else:
                             serializable_row.append(item)
                     self.config["wechat_last_row"] = serializable_row
-                    # 更新配置文件
-                    with open(self.config_path, "w", encoding="utf-8") as f:
-                        json.dump(self.config, f, ensure_ascii=False, indent=4)
+                    # 更新配置文件（断点续传）
+                    Path(self.config_path).write_text(json.dumps(self.config, ensure_ascii=False, indent=4), encoding="utf-8")
                     log_queue.put(f"成功上传微信账单: {row}")
                 else:
                     logger.error(f"上传微信记录失败: {row}")
@@ -336,19 +355,19 @@ class BillProcessor:
                 continue
 
         update_progress("wechat", total_rows, total_rows)
-    
+
     def call_model_api(self, row_data):
         """
         调用AI模型API分类交易
-        
+
         参数:
             row_data (list): 单行交易数据
-            
+
         返回:
             dict: 包含分类和商品说明的字典
         """
         prompt = self.config["model_config"]["prompt"]
-        
+
         # 确保每个字段都被正确地转为字符串，特别是 datetime 对象
         fields = []
         for i, item in enumerate(row_data):
@@ -368,12 +387,12 @@ class BillProcessor:
             f"支付方式: {fields[6]}, 当前状态: {fields[7]}, "
             f"交易单号: {fields[8]}, 商户单号: {fields[9]}, 备注: {fields[10]}"
         )
-        
+
         messages = [
             {"role": "system", "content": prompt},
             {"role": "user", "content": content}
         ]
-        
+
         # 优先调用硅基流动API
         try:
             completion = self.siliconflow_client.chat.completions.create(
@@ -384,10 +403,10 @@ class BillProcessor:
             )
             response = completion.choices[0].message.content
             return self._parse_model_response(response)
-            
+
         except Exception as e:
             logger.error(f"硅基流动API调用失败: {e}, 尝试火山引擎API")
-            
+
             try:
                 completion = self.volcengine_client.chat.completions.create(
                     model=self.config["model_config"]["volcengine_model"],
@@ -395,18 +414,18 @@ class BillProcessor:
                 )
                 response = completion.choices[0].message.content
                 return self._parse_model_response(response)
-                
+
             except Exception as e:
                 logger.error(f"火山引擎API调用失败: {e}")
                 return None
-    
+
     def _parse_model_response(self, response):
         """
         解析模型响应
-        
+
         参数:
             response (str): 模型响应文本
-            
+
         返回:
             dict: 包含分类和商品说明的字典
         """
@@ -419,44 +438,44 @@ class BillProcessor:
         except Exception as e:
             logger.error(f"解析模型响应失败: {response}, 错误: {e}")
             return None
-    
+
     def get_latest_csv(self, folder_path):
         """
         获取指定文件夹中最新的CSV文件
-        
+
         参数:
             folder_path (str): 文件夹路径
-            
+
         返回:
             str: 最新CSV文件路径
         """
         if not os.path.exists(folder_path):
             raise FileNotFoundError(f"文件夹 {folder_path} 不存在")
-            
+
         csv_files = [
-            os.path.join(folder_path, f) 
-            for f in os.listdir(folder_path) 
+            os.path.join(folder_path, f)
+            for f in os.listdir(folder_path)
             if f.endswith(".csv")
         ]
-        
+
         if not csv_files:
             raise FileNotFoundError(f"文件夹 {folder_path} 中没有CSV文件")
-            
+
         return max(csv_files, key=os.path.getmtime)
 
 if __name__ == "__main__":
     # 示例用法
     processor = BillProcessor(os.path.join(BASE_SAVE_PATH, "config.json"))
-    
+
     def update_progress(source, current, total):
         progress = int((current / total) * 100)
         print(f"{source} 进度: {progress}%")
-    
+
     # 处理支付宝账单
     alipay_file = processor.get_latest_csv("支付宝账单")
     alipay_success, alipay_total = processor.process_alipay_bill(alipay_file, update_progress)
     print(f"支付宝账单处理完成: 成功 {alipay_success}/{alipay_total}")
-    
+
     # # 处理微信账单
     # wechat_file = processor.get_latest_csv("微信账单")
     # wechat_success, wechat_total = processor.process_wechat_bill(wechat_file, update_progress)

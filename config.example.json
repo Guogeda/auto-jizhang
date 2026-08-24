@@ -12,7 +12,8 @@
         "payment_method": "支付方式",
         "income_or_expense": "收/支",
         "amount": "金额",
-        "szsm": "收支说明"
+        "szsm": "收支说明",
+        "transaction_id": "交易单号"
     },
     "volcengine_model": "火山方舟推理接入点 ID（ep- 开头，备用通道）",
     "ARK_API_KEY": "火山方舟 API Key（备用通道，可留空）",

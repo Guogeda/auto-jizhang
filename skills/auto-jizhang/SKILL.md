@@ -8,8 +8,8 @@ description: 微信/支付宝账单自动记账。当用户提到记账、录入
 把微信支付 / 支付宝每月寄送到邮箱的账单，自动 AI 分类后写入飞书多维表格（Bitable），实现全自动个人记账。
 
 - **入口 CLI**：项目根目录的 `run.py`（无 GUI，专为终端 / agent 调用设计）
-- **断点续传**：进度记录在 `config.json` 的 `wechat_last_row` / `alipay_last_row`，中断重跑不会重复记账
-- **零副作用验证**：`--dry-run` 不下载邮件、不解压、不写飞书、不调 AI
+- **三层防重**：断点续传（`wechat_last_row` / `alipay_last_row`）+ 写入前按交易单号查重（重叠账单也不会重复录入）+ 写后读回对账（汇报条数与金额合计）
+- **验证模式**：`--check` 只读自检飞书凭据；`--dry-run` 不写表、不调 AI，只读查重预览
 
 ## 首次配置（必做）
 
@@ -21,7 +21,8 @@ description: 微信/支付宝账单自动记账。当用户提到记账、录入
 4. **创建目标表格**：
    - 在飞书新建一个**多维表格**，URL 中 `base/` 后面的字符串填 `app_token`，数据表 `tbl` 开头 ID 填 `table_id`
    - 再建一个**电子表格**（可选通道），URL 中 `spreadsheets/` 后面的字符串填 `spreadsheet_token`，工作表 ID 填 `sheet_id`
-   - 表头列名与 `config.json` 中 `table_colums` 的中文列名一致（交易分类/交易时间/商品说明/支付方式/收\/支/金额/收支说明）
+   - 表头需 8 个文本列（顺序一致）：交易分类/交易时间/商品说明/支付方式/收\/支/金额/收支说明/交易单号（与 `table_colums` 映射一致；交易单号用于全局查重）
+   - 把飞书应用（机器人）添加为多维表格**协作者**，并发布应用版本，否则写入报 91403
 5. **AI 分类通道**：注册 [SiliconFlow](https://siliconflow.cn) 获取 API Key 填入 `siliconflow_api_key`（主力，默认用 DeepSeek-V3）；火山方舟 Key 为备用，可留空。
 6. **收件邮箱**：`88mail_name` / `88mail_password` 填接收账单邮件的邮箱（默认 imap.88.com，用其他邮箱需改 `core/email_handler.py` 中的 IMAP 地址）。用户需在微信支付 / 支付宝中申请「邮件账单」寄送到该邮箱。
 7. **验证配置**：运行 dry-run 确认链路正常（见下），通过后让用户真实跑一次。
@@ -36,13 +37,14 @@ WECHAT_ZIP_PWD=123456 ALIPAY_ZIP_PWD=654321 venv/bin/python run.py   # 双平台
 venv/bin/python run.py --wechat-pwd 123456 --skip-download    # 本地已有 zip
 ```
 
-**首次配置完成或配置变更后，必须先跑 dry-run：**
+**首次配置完成或配置变更后，必须先自检再 dry-run：**
 
 ```bash
-WECHAT_ZIP_PWD=1 venv/bin/python run.py --dry-run
+venv/bin/python run.py --check                     # 只读验证飞书凭据与权限
+WECHAT_ZIP_PWD=1 venv/bin/python run.py --dry-run  # 零写入预览（含只读查重）
 ```
 
-dry-run 会清空断点做全量模拟（不写飞书、不调 AI、不影响真实进度），用于验证解析与列映射。
+`--check` 通过即视为配置有效；dry-run 会清空断点做全量模拟（不写飞书、不调 AI、不影响真实进度），用于验证解析与列映射。
 
 ## 注意事项
 
