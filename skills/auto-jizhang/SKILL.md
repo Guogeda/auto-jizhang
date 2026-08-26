@@ -19,10 +19,10 @@ description: 微信/支付宝账单自动记账。当用户提到记账、录入
 2. **安装依赖**：`python3 -m venv venv && venv/bin/pip install -r requirements.txt`
 3. **创建飞书自建应用**：到 [开放平台](https://open.feishu.cn/app) 创建企业自建应用，拿到 `app_id` / `app_secret`，并开通「多维表格」「电子表格」读写权限（bitable:app、sheets:wps）。
 4. **创建目标表格**：
-   - 在飞书新建一个**多维表格**，URL 中 `base/` 后面的字符串填 `app_token`，数据表 `tbl` 开头 ID 填 `table_id`
+   - 引导用户打开官方模板 https://my.feishu.cn/wiki/LKd8w2DOYilk2ak8b3bc6RaZncg（需登录飞书），点右上角「…」→「复制创建副本」保存到自己的云空间。模板已建好全部 8 列（含交易单号，用于全局查重），开箱即用
+   - 让用户把副本的浏览器地址栏链接发回来，解析出 `base/` 后的 `app_token` 和 `table=` 后的 `table_id` 填入 config.json（用户坚持手动建表时，按 `table_colums` 建 8 个同名文本列，顺序一致）
    - 再建一个**电子表格**（可选通道），URL 中 `spreadsheets/` 后面的字符串填 `spreadsheet_token`，工作表 ID 填 `sheet_id`
-   - 表头需 8 个文本列（顺序一致）：交易分类/交易时间/商品说明/支付方式/收\/支/金额/收支说明/交易单号（与 `table_colums` 映射一致；交易单号用于全局查重）
-   - 把飞书应用（机器人）添加为多维表格**协作者**，并发布应用版本，否则写入报 91403
+   - 把飞书应用（机器人）添加为该多维表格**协作者**，并发布应用版本，否则写入报 91403
 5. **AI 分类通道**：注册 [SiliconFlow](https://siliconflow.cn) 获取 API Key 填入 `siliconflow_api_key`（主力，默认用 DeepSeek-V3）；火山方舟 Key 为备用，可留空。
 6. **收件邮箱**：`88mail_name` / `88mail_password` 填接收账单邮件的邮箱（默认 imap.88.com，用其他邮箱需改 `core/email_handler.py` 中的 IMAP 地址）。用户需在微信支付 / 支付宝中申请「邮件账单」寄送到该邮箱。
 7. **验证配置**：运行 dry-run 确认链路正常（见下），通过后让用户真实跑一次。

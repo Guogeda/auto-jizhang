@@ -74,7 +74,7 @@ WECHAT_ZIP_PWD=你的账单zip密码 venv/bin/python run.py
 | 键 | 说明 | 获取方式 |
 |---|---|---|
 | `app_id` / `app_secret` | 飞书自建应用凭证 | [飞书开放平台](https://open.feishu.cn/app) 创建应用，开通多维表格 / 电子表格读写权限 |
-| `app_token` / `table_id` | 多维表格（主写入目标） | 新建多维表格，URL 中 `base/` 后字符串 / `tbl` 开头的数据表 ID |
+| `app_token` / `table_id` | 多维表格（主写入目标） | 打开[官方模板](https://my.feishu.cn/wiki/LKd8w2DOYilk2ak8b3bc6RaZncg)→ 右上角「…」→「复制创建副本」，副本 URL 中 `base/` 后字符串 / `table=` 后的 ID |
 | `spreadsheet_token` / `sheet_id` | 电子表格（兼容通道） | URL 中 `spreadsheets/` 后字符串 / 工作表 ID |
 | `table_colums` | 表头列名映射 | 保持默认；建表需 8 个文本列：交易分类/交易时间/商品说明/支付方式/收\/支/金额/收支说明/交易单号 |
 | `siliconflow_api_key` | AI 分类主力通道 | [SiliconFlow](https://siliconflow.cn) 注册获取，默认模型 DeepSeek-V3 |
