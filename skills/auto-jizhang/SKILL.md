@@ -19,8 +19,8 @@ description: 微信/支付宝账单自动记账。当用户提到记账、录入
 2. **安装依赖**：`python3 -m venv venv && venv/bin/pip install -r requirements.txt`
 3. **创建飞书自建应用**：到 [开放平台](https://open.feishu.cn/app) 创建企业自建应用，拿到 `app_id` / `app_secret`，并开通「多维表格」「电子表格」读写权限（bitable:app、sheets:wps）。
 4. **创建目标表格**：
-   - 引导用户打开官方模板 https://my.feishu.cn/wiki/LKd8w2DOYilk2ak8b3bc6RaZncg（需登录飞书），点右上角「…」→「复制创建副本」保存到自己的云空间。模板已建好全部 8 列（含交易单号，用于全局查重），开箱即用
-   - 让用户把副本的浏览器地址栏链接发回来，解析出 `base/` 后的 `app_token` 和 `table=` 后的 `table_id` 填入 config.json（用户坚持手动建表时，按 `table_colums` 建 8 个同名文本列，顺序一致）
+   - 引导用户打开官方模板 https://my.feishu.cn/wiki/LKd8w2DOYilk2ak8b3bc6RaZncg（需登录飞书），点击页面上的「使用该模板」按钮一键保存到自己的飞书。模板已建好全部 8 列（含交易单号，用于全局查重），开箱即用
+   - 让用户把生成表格的浏览器地址栏链接发回来，解析出 `base/` 后的 `app_token` 和 `table=` 后的 `table_id` 填入 config.json（用户坚持手动建表时，按 `table_colums` 建 8 个同名文本列，顺序一致）
    - 再建一个**电子表格**（可选通道），URL 中 `spreadsheets/` 后面的字符串填 `spreadsheet_token`，工作表 ID 填 `sheet_id`
    - 把飞书应用（机器人）添加为该多维表格**协作者**，并发布应用版本，否则写入报 91403
 5. **AI 分类通道**：注册 [SiliconFlow](https://siliconflow.cn) 获取 API Key 填入 `siliconflow_api_key`（主力，默认用 DeepSeek-V3）；火山方舟 Key 为备用，可留空。
